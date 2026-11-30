@@ -60,6 +60,7 @@ public class OfferService {
                 .map(Offer::toDTO);
     }
 
+
     @Transactional(readOnly = true)
     public boolean existsById(Long id) {
         validateId(id);
@@ -86,19 +87,20 @@ public class OfferService {
     @Transactional
     public OfferDTO save(OfferDTO dto, User currentUser) {
         validateDto(dto);
-        if (dto.getCompanyId() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Offer must be assigned to a company (companyId).");
+        if (currentUser == null) {
+            throw new AccessDeniedException("Unauthorized.");
         }
-        validateId(dto.getCompanyId());
-
-        Company company = companyRepository.findById(dto.getCompanyId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Company with the given id was not found."));
-
-        verifyCompanyOwnership(company, currentUser);
 
         Offer offer = Offer.fromDTO(dto);
         offer.setActive(true);
-        offer.setCompany(company);
+
+        if (dto.getCompanyId() != null) {
+            validateId(dto.getCompanyId());
+            Company company = companyRepository.findById(dto.getCompanyId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Company with the given id was not found."));
+            verifyCompanyOwnership(company, currentUser);
+            offer.setCompany(company);
+        }
 
         Offer saved = offerRepository.save(offer);
         return saved.toDTO();
@@ -162,6 +164,20 @@ public class OfferService {
                     return true;
                 })
                 .orElse(false);
+    }
+
+    @Transactional
+    public List<Offer> importOffers(List<Offer> offers) {
+        if (offers == null || offers.isEmpty()) {
+            return List.of();
+        }
+        offers.forEach(offer -> {
+            if (offer == null || offer.getTitle() == null || offer.getTitle().isBlank()) {
+                throw new IllegalArgumentException("Offer title must not be blank.");
+            }
+            offer.setActive(true);
+        });
+        return offerRepository.saveAll(offers);
     }
 
     private void validateId(Long id) {

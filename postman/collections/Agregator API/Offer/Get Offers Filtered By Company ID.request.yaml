@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{baseUrl}}/api/offers?companyId=1"
+method: GET
+queryParams:
+  companyId: "1"
+order: 3000

@@ -130,18 +130,19 @@ class OfferServiceTest {
     class WriteOperationsTests {
 
         @Test
-        @DisplayName("save should throw 400 BAD_REQUEST when companyId is null and 404 NOT_FOUND when company does not exist")
+        @DisplayName("save should allow null companyId and throw 404 NOT_FOUND when companyId does not exist")
         void shouldValidateCompanyOnSave() {
             OfferDTO noCompanyDto = OfferDTO.builder().title("Java Dev").location("Remote").companyId(null).build();
             OfferDTO missingCompanyDto = OfferDTO.builder().title("Java Dev").location("Remote").companyId(999L).build();
+            when(offerRepository.save(any(Offer.class))).thenAnswer(inv -> inv.getArgument(0));
             when(companyRepository.findById(999L)).thenReturn(Optional.empty());
 
-            ResponseStatusException badReq = assertThrows(ResponseStatusException.class,
-                    () -> offerService.save(noCompanyDto, employer));
+            OfferDTO savedWithoutCompany = offerService.save(noCompanyDto, employer);
             ResponseStatusException notFound = assertThrows(ResponseStatusException.class,
                     () -> offerService.save(missingCompanyDto, employer));
 
-            assertEquals(HttpStatus.BAD_REQUEST, badReq.getStatusCode());
+            assertNull(savedWithoutCompany.getCompanyId());
+            assertEquals("Java Dev", savedWithoutCompany.getTitle());
             assertEquals(HttpStatus.NOT_FOUND, notFound.getStatusCode());
         }
 
@@ -188,6 +189,24 @@ class OfferServiceTest {
             assertFalse(offerService.hardDelete(404L, employer));
             assertTrue(offerService.hardDelete(100L, employer));
             verify(offerRepository).deleteById(100L);
+        }
+
+        @Test
+        @DisplayName("importOffers should save Offer entities directly and reject invalid inputs")
+        void shouldImportOffersDirectly() {
+            Offer validOffer = Offer.builder().title("Imported Java Dev").location("Remote").build();
+            when(offerRepository.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            List<Offer> savedBatch = offerService.importOffers(List.of(validOffer));
+
+            assertAll(
+                    () -> assertTrue(savedBatch.get(0).isActive()),
+                    () -> assertEquals("Imported Java Dev", savedBatch.get(0).getTitle()),
+                    () -> assertEquals(1, savedBatch.size()),
+                    () -> assertTrue(offerService.importOffers(Collections.emptyList()).isEmpty()),
+                    () -> assertThrows(IllegalArgumentException.class, () -> offerService.importOffers(java.util.Collections.singletonList(null))),
+                    () -> assertThrows(IllegalArgumentException.class, () -> offerService.importOffers(List.of(Offer.builder().title(" ").build())))
+            );
         }
     }
 }

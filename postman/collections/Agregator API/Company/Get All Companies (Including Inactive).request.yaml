@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/api/companies?includeInactive=true"
+method: GET
+queryParams:
+  includeInactive: "true"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200 OK", function () {
+          pm.response.to.have.status(200);
+      });
+    language: text/javascript
+order: 2000

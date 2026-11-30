@@ -1,0 +1,5 @@
+$kind: http-request
+name: Soft Delete Offer (DELETE /soft)
+url: "{{baseUrl}}/api/offers/1/soft"
+method: DELETE
+order: 9000

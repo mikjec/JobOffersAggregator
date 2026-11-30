@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/offers/1"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "title": "Mid Java Developer",
+      "location": "Lublin",
+      "companyId": 1
+    }
+order: 7000

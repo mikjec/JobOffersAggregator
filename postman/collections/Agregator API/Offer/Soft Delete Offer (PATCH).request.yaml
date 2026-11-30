@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/api/offers/1/soft-delete"
+method: PATCH
+order: 8000

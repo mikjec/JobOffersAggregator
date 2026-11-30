@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/users/1"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "username": "jan_nowak",
+      "email": "jan.nowak@example.com",
+      "role": "EMPLOYER"
+    }
+order: 4000

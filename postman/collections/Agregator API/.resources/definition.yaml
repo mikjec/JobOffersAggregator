@@ -1,0 +1,9 @@
+$kind: collection
+description: API documentation and test collection for Job Offers Agregator Spring Boot application.
+variables:
+  - key: baseUrl
+    value: http://localhost:8080
+    disabled: false
+  - key: json_web_token_0e8t
+    secret: true
+    disabled: false

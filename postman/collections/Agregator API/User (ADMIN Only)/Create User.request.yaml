@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/users"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "username": "nowy_user",
+      "email": "nowy.user@example.com",
+      "role": "USER"
+    }
+order: 3000

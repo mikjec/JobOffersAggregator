@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/register"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "username": "admin_user",
+      "email": "admin@example.com",
+      "password": "TajneHaslo123!",
+      "role": "ADMIN"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 201 Created", function () {
+          pm.response.to.have.status(201);
+      });
+      const jsonData = pm.response.json();
+      pm.test("Response contains JWT token and ADMIN role", function () {
+          pm.expect(jsonData.token).to.be.a('string');
+          pm.expect(jsonData.role).to.eql('ADMIN');
+      });
+    language: text/javascript
+order: 2000

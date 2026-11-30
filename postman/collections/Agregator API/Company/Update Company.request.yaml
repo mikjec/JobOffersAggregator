@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/api/companies/1"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "name": "TechCorp Solutions",
+      "industry": "IT Consulting"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 200 OK", function () {
+          pm.response.to.have.status(200);
+      });
+    language: text/javascript
+order: 6000
