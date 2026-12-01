@@ -31,10 +31,15 @@ public class AuthService {
 
         Role role = request.getRole() != null ? request.getRole() : Role.USER;
 
+        String codedPass = passwordEncoder.encode(request.getPassword());
+        System.out.println("--------------------------------------------------------------------------");
+        System.out.println("Hasz hasla: " + codedPass);
+        System.out.println("--------------------------------------------------------------------------");
+
         User user = User.builder()
                 .username(request.getUsername())
                 .email(request.getEmail())
-                .password(passwordEncoder.encode(request.getPassword()))
+                .password(codedPass)
                 .role(role)
                 .build();
 
