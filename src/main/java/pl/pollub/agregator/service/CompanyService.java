@@ -17,6 +17,9 @@ import pl.pollub.agregator.repository.UserRepository;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Manages company lifecycle operations, soft-deletion, and employer ownership checks.
+ */
 @Service
 @RequiredArgsConstructor
 public class CompanyService {
@@ -89,17 +92,12 @@ public class CompanyService {
     public CompanyDTO save(CompanyDTO dto, User currentUser) {
         validateDto(dto);
         if (currentUser == null) {
-            throw new AccessDeniedException("Unauthorized.");
+            throw new AccessDeniedException("Unauthorized: authentication is required to create a company.");
         }
 
         Company company = Company.fromDTO(dto);
         company.setIsActive(true);
-
-        if (currentUser.getRole() == Role.ADMIN && dto.getUserId() != null) {
-            userRepository.findById(dto.getUserId()).ifPresent(company::setUser);
-        } else {
-            company.setUser(currentUser);
-        }
+        assignOwner(company, dto.getUserId(), currentUser, true);
 
         Company saved = companyRepository.save(company);
         return saved.toDTO();
@@ -114,26 +112,17 @@ public class CompanyService {
                     verifyOwnership(company, currentUser);
                     company.restoreFromSnapshot(dto);
                     company.setId(id);
-
-                    if (currentUser.getRole() == Role.ADMIN && dto.getUserId() != null) {
-                        userRepository.findById(dto.getUserId()).ifPresent(company::setUser);
-                    }
-
+                    assignOwner(company, dto.getUserId(), currentUser, false);
                     return companyRepository.save(company).toDTO();
                 });
     }
 
+    /**
+     * Marks a company as inactive without removing it from the database.
+     */
     @Transactional
     public boolean softDelete(Long id, User currentUser) {
-        validateId(id);
-        return companyRepository.findById(id)
-                .map(company -> {
-                    verifyOwnership(company, currentUser);
-                    company.setIsActive(false);
-                    companyRepository.save(company);
-                    return true;
-                })
-                .orElse(false);
+        return setActiveStatus(id, false, currentUser);
     }
 
     @Transactional
@@ -150,20 +139,32 @@ public class CompanyService {
 
     @Transactional
     public boolean restore(Long id, User currentUser) {
+        return setActiveStatus(id, true, currentUser);
+    }
+
+    private boolean setActiveStatus(Long id, boolean active, User currentUser) {
         validateId(id);
         return companyRepository.findById(id)
                 .map(company -> {
                     verifyOwnership(company, currentUser);
-                    company.setIsActive(true);
+                    company.setIsActive(active);
                     companyRepository.save(company);
                     return true;
                 })
                 .orElse(false);
     }
 
+    private void assignOwner(Company company, Long requestedUserId, User currentUser, boolean fallbackToCurrentUser) {
+        if (currentUser.getRole() == Role.ADMIN && requestedUserId != null) {
+            userRepository.findById(requestedUserId).ifPresent(company::setUser);
+        } else if (fallbackToCurrentUser) {
+            company.setUser(currentUser);
+        }
+    }
+
     private void validateId(Long id) {
         if (id == null || id <= 0) {
-            throw new IllegalArgumentException("Identifier must be positive.");
+            throw new IllegalArgumentException("Company identifier must be positive, got: " + id);
         }
     }
 
@@ -178,13 +179,13 @@ public class CompanyService {
 
     private void verifyOwnership(Company company, User currentUser) {
         if (currentUser == null) {
-            throw new AccessDeniedException("Unauthorized.");
+            throw new AccessDeniedException("Unauthorized: authentication is required.");
         }
         if (currentUser.getRole() == Role.ADMIN) {
             return;
         }
-        if (company.getUser() == null || !company.getUser().getId().equals(currentUser.getId())) {
-            throw new AccessDeniedException("You do not have permission to modify this company.");
+        if (!company.isOwnedBy(currentUser)) {
+            throw new AccessDeniedException("User '" + currentUser.getUsername() + "' cannot modify company id=" + company.getId());
         }
     }
 }

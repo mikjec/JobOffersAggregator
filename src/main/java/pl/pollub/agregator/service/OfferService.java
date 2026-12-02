@@ -17,6 +17,9 @@ import pl.pollub.agregator.repository.OfferRepository;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Handles job offer queries, location search, and company-scoped write operations.
+ */
 @Service
 @RequiredArgsConstructor
 public class OfferService {
@@ -89,11 +92,8 @@ public class OfferService {
         if (dto.getCompanyId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Offer must be assigned to a company (companyId).");
         }
-        validateId(dto.getCompanyId());
 
-        Company company = companyRepository.findById(dto.getCompanyId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Company with the given id was not found."));
-
+        Company company = findCompanyOrThrow(dto.getCompanyId());
         verifyCompanyOwnership(company, currentUser);
 
         Offer offer = Offer.fromDTO(dto);
@@ -115,9 +115,7 @@ public class OfferService {
                     offer.setId(id);
 
                     if (dto.getCompanyId() != null) {
-                        validateId(dto.getCompanyId());
-                        Company newCompany = companyRepository.findById(dto.getCompanyId())
-                                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Company with the given id was not found."));
+                        Company newCompany = findCompanyOrThrow(dto.getCompanyId());
                         verifyCompanyOwnership(newCompany, currentUser);
                         offer.setCompany(newCompany);
                     }
@@ -126,17 +124,12 @@ public class OfferService {
                 });
     }
 
+    /**
+     * Marks an offer as inactive without deleting it from persistence.
+     */
     @Transactional
     public boolean softDelete(Long id, User currentUser) {
-        validateId(id);
-        return offerRepository.findById(id)
-                .map(offer -> {
-                    verifyCompanyOwnership(offer.getCompany(), currentUser);
-                    offer.setActive(false);
-                    offerRepository.save(offer);
-                    return true;
-                })
-                .orElse(false);
+        return setActiveStatus(id, false, currentUser);
     }
 
     @Transactional
@@ -153,20 +146,31 @@ public class OfferService {
 
     @Transactional
     public boolean restore(Long id, User currentUser) {
+        return setActiveStatus(id, true, currentUser);
+    }
+
+    private boolean setActiveStatus(Long id, boolean active, User currentUser) {
         validateId(id);
         return offerRepository.findById(id)
                 .map(offer -> {
                     verifyCompanyOwnership(offer.getCompany(), currentUser);
-                    offer.setActive(true);
+                    offer.setActive(active);
                     offerRepository.save(offer);
                     return true;
                 })
                 .orElse(false);
     }
 
+    private Company findCompanyOrThrow(Long companyId) {
+        validateId(companyId);
+        return companyRepository.findById(companyId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Company not found for id=" + companyId));
+    }
+
     private void validateId(Long id) {
         if (id == null || id <= 0) {
-            throw new IllegalArgumentException("Identifier must be positive.");
+            throw new IllegalArgumentException("Offer identifier must be positive, got: " + id);
         }
     }
 
@@ -181,13 +185,13 @@ public class OfferService {
 
     private void verifyCompanyOwnership(Company company, User currentUser) {
         if (currentUser == null) {
-            throw new AccessDeniedException("Unauthorized.");
+            throw new AccessDeniedException("Unauthorized: authentication is required.");
         }
         if (currentUser.getRole() == Role.ADMIN) {
             return;
         }
-        if (company == null || company.getUser() == null || !company.getUser().getId().equals(currentUser.getId())) {
-            throw new AccessDeniedException("You do not have permission to manage offers for this company.");
+        if (company == null || !company.isOwnedBy(currentUser)) {
+            throw new AccessDeniedException("User '" + currentUser.getUsername() + "' cannot manage offers for this company.");
         }
     }
 }

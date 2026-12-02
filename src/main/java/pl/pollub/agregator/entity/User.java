@@ -30,6 +30,8 @@ import java.util.List;
 @Table(name = "`user`")
 public class User implements UserDetails {
 
+    private static final String ROLE_PREFIX = "ROLE_";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -66,7 +68,7 @@ public class User implements UserDetails {
 
     public static User fromDTO(UserDTO dto) {
         if (dto == null) {
-            return null;
+            throw new IllegalArgumentException("User DTO must not be null.");
         }
         return User.builder()
                 .id(dto.getId())
@@ -91,7 +93,7 @@ public class User implements UserDetails {
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         Role effectiveRole = this.role != null ? this.role : Role.USER;
-        return List.of(new SimpleGrantedAuthority("ROLE_" + effectiveRole.name()));
+        return List.of(new SimpleGrantedAuthority(ROLE_PREFIX + effectiveRole.name()));
     }
 
     @Override

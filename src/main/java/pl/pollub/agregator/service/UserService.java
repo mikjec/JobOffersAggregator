@@ -26,12 +26,14 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public Optional<UserDTO> getById(Long id) {
+        validateId(id);
         return userRepository.findById(id)
                 .map(User::toDTO);
     }
 
     @Transactional
     public UserDTO save(UserDTO dto) {
+        validateDto(dto);
         User user = User.fromDTO(dto);
         User saved = userRepository.save(user);
         return saved.toDTO();
@@ -39,6 +41,8 @@ public class UserService {
 
     @Transactional
     public Optional<UserDTO> update(Long id, UserDTO dto) {
+        validateId(id);
+        validateDto(dto);
         return userRepository.findById(id)
                 .map(user -> {
                     user.restoreFromSnapshot(dto);
@@ -49,10 +53,26 @@ public class UserService {
 
     @Transactional
     public boolean delete(Long id) {
+        validateId(id);
         if (userRepository.existsById(id)) {
             userRepository.deleteById(id);
             return true;
         }
         return false;
+    }
+
+    private void validateId(Long id) {
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException("User identifier must be positive, got: " + id);
+        }
+    }
+
+    private void validateDto(UserDTO dto) {
+        if (dto == null) {
+            throw new IllegalArgumentException("User data must not be null.");
+        }
+        if (dto.getUsername() == null || dto.getUsername().isBlank()) {
+            throw new IllegalArgumentException("Username must not be blank.");
+        }
     }
 }

@@ -59,7 +59,7 @@ public class Offer {
 
     public static Offer fromDTO(OfferDTO dto) {
         if (dto == null) {
-            return null;
+            throw new IllegalArgumentException("Offer DTO must not be null.");
         }
         return Offer.builder()
                 .id(dto.getId())

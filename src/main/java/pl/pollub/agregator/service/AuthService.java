@@ -14,6 +14,9 @@ import pl.pollub.agregator.entity.User;
 import pl.pollub.agregator.repository.UserRepository;
 import pl.pollub.agregator.security.JwtService;
 
+/**
+ * Handles user registration, credential authentication, and JWT token issuance.
+ */
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -25,8 +28,9 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        validateCredentials(request != null ? request.getUsername() : null, request != null ? request.getPassword() : null);
         if (userRepository.existsByUsername(request.getUsername())) {
-            throw new IllegalArgumentException("User with the given username already exists.");
+            throw new IllegalArgumentException("Username '" + request.getUsername() + "' is already taken.");
         }
 
         Role role = request.getRole() != null ? request.getRole() : Role.USER;
@@ -39,16 +43,11 @@ public class AuthService {
                 .build();
 
         User saved = userRepository.save(user);
-        String token = jwtService.generateToken(saved);
-
-        return AuthResponse.builder()
-                .token(token)
-                .username(saved.getUsername())
-                .role(saved.getRole())
-                .build();
+        return buildAuthResponse(saved);
     }
 
     public AuthResponse login(LoginRequest request) {
+        validateCredentials(request != null ? request.getUsername() : null, request != null ? request.getPassword() : null);
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.getUsername(),
@@ -57,14 +56,26 @@ public class AuthService {
         );
 
         User user = userRepository.findByUsername(request.getUsername())
-                .orElseThrow(() -> new IllegalArgumentException("User not found."));
+                .orElseThrow(() -> new IllegalArgumentException("User '" + request.getUsername() + "' not found."));
 
+        return buildAuthResponse(user);
+    }
+
+    private AuthResponse buildAuthResponse(User user) {
         String token = jwtService.generateToken(user);
-
         return AuthResponse.builder()
                 .token(token)
                 .username(user.getUsername())
                 .role(user.getRole())
                 .build();
+    }
+
+    private void validateCredentials(String username, String password) {
+        if (username == null || username.isBlank()) {
+            throw new IllegalArgumentException("Username must not be blank.");
+        }
+        if (password == null || password.isBlank()) {
+            throw new IllegalArgumentException("Password must not be blank.");
+        }
     }
 }

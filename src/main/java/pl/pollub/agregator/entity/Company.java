@@ -68,7 +68,7 @@ public class Company {
 
     public static Company fromDTO(CompanyDTO dto) {
         if (dto == null) {
-            return null;
+            throw new IllegalArgumentException("Company DTO must not be null.");
         }
         return Company.builder()
                 .id(dto.getId())
@@ -76,6 +76,16 @@ public class Company {
                 .industry(dto.getIndustry())
                 .isActive(true)
                 .build();
+    }
+
+    /**
+     * Checks whether the given user owns this company without exposing nested user references.
+     */
+    public boolean isOwnedBy(User candidate) {
+        return candidate != null
+                && this.user != null
+                && this.user.getId() != null
+                && this.user.getId().equals(candidate.getId());
     }
 
     public void restoreFromSnapshot(CompanyDTO snapshot) {
